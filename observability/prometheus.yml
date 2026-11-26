@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: 'api-gateway'
+    static_configs:
+      - targets: ['api-gateway:8000']
+  - job_name: 'score-service'
+    static_configs:
+      - targets: ['score-service:8001']
+  - job_name: 'worker-auditoria'
+    static_configs:
+      - targets: ['worker-auditoria:8002']

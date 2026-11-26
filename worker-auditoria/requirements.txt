@@ -1,0 +1,5 @@
+pika
+httpx
+beautifulsoup4
+psycopg2-binary
+prometheus-client
