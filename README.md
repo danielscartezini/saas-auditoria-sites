@@ -1,10 +1,10 @@
 # 🚀 LaunchCheck SaaS — Checklist e Auditoria para Lançamento de Sites
 
 ## 👥 Integrantes da Equipe
-* Integrante 1: [Nome Completo]
-* Integrante 2: [Nome Completo]
-* Integrante 3: [Nome Completo]
-* Integrante 4: [Nome Completo]
+* Integrante 1: Daniel Scartezini
+* Integrante 2: Lucas Abrantes
+* Integrante 3: Eduardo Sebben
+* Integrante 4: Guilherme Soato
 
 ---
 
