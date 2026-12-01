@@ -1,3 +1,12 @@
+"""API Gateway e interface web do LaunchCheck SaaS.
+
+Responsável por:
+- Servir o dashboard web para solicitação e acompanhamento de auditorias;
+- Persistir o registro inicial das auditorias no PostgreSQL;
+- Publicar tarefas de auditoria na fila durável `audit_queue` do RabbitMQ;
+- Expor endpoints de healthcheck (`/health`) e métricas Prometheus (`/metrics`).
+"""
+
 import os, json, time
 import pika, psycopg2
 from fastapi import FastAPI
@@ -6,20 +15,24 @@ from pydantic import BaseModel
 from prometheus_fastapi_instrumentator import Instrumentator
 
 app = FastAPI(title="Site Launch Audit SaaS")
+# Instrumenta automaticamente métricas HTTP (latência, contagem e status) em /metrics
 Instrumentator().instrument(app).expose(app)
 
 RABBIT_URL = os.getenv("RABBIT_URL", "amqp://guest:guest@rabbitmq:5672/")
 DB_URL = os.getenv("DB_URL", "postgresql://postgres:postgres@postgres:5432/auditoria")
 
 class AuditRequest(BaseModel):
+    """Payload recebido para iniciar uma nova auditoria de site."""
     url: str
     site_type: str = "institucional"
 
 def get_db():
+    """Abre e retorna uma conexão com o banco PostgreSQL."""
     return psycopg2.connect(DB_URL)
 
 @app.on_event("startup")
 def startup():
+    """Garante a criação da tabela `audits` aguardando o PostgreSQL ficar disponível."""
     while True:
         try:
             conn = get_db()
@@ -42,10 +55,12 @@ def startup():
 
 @app.get("/health")
 def health():
+    """Endpoint de verificação de saúde utilizado pela livenessProbe do Kubernetes."""
     return {"status": "ok"}
 
 @app.post("/api/auditar")
 def create_audit(req: AuditRequest):
+    """Registra uma auditoria como PROCESSANDO no banco e publica a tarefa no RabbitMQ."""
     conn = get_db()
     with conn.cursor() as cur:
         cur.execute(
@@ -56,6 +71,7 @@ def create_audit(req: AuditRequest):
     conn.commit()
     conn.close()
 
+    # Publica a mensagem de forma persistente (delivery_mode=2) em fila durável
     connection = pika.BlockingConnection(pika.URLParameters(RABBIT_URL))
     channel = connection.channel()
     channel.queue_declare(queue="audit_queue", durable=True)
@@ -70,6 +86,7 @@ def create_audit(req: AuditRequest):
 
 @app.get("/api/auditorias")
 def list_audits():
+    """Retorna as 15 auditorias mais recentes ordenadas por ID decrescente."""
     conn = get_db()
     with conn.cursor() as cur:
         cur.execute("SELECT id, url, site_type, status, score, result FROM audits ORDER BY id DESC LIMIT 15")
@@ -79,6 +96,7 @@ def list_audits():
 
 @app.get("/", response_class=HTMLResponse)
 def dashboard():
+    """Serve a interface HTML do painel LaunchCheck SaaS com polling a cada 3 segundos."""
     return """
     <!DOCTYPE html>
     <html>

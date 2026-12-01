@@ -1,8 +1,16 @@
+"""Script de teste de carga para demonstrar o escalonamento automático (HPA).
+
+Dispara 150 requisições POST concorrentes (20 threads simultâneas) contra o
+API Gateway exposto via NodePort no Kubernetes (`http://localhost:30080/api/auditar`),
+gerando fila no RabbitMQ e elevando a CPU do `worker-auditoria` acima de 50%.
+"""
+
 import urllib.request
 import json
 import concurrent.futures
 
 def send_request(i):
+    """Envia uma requisição de auditoria e retorna o código de status HTTP."""
     req = urllib.request.Request(
         "http://localhost:30080/api/auditar",
         data=json.dumps({"url": "https://example.com", "site_type": "ecommerce"}).encode(),
